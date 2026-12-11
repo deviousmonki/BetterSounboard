@@ -5,7 +5,8 @@ use super::{wide, wide_path};
 use std::path::Path;
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+    KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -15,7 +16,25 @@ pub fn apply(enabled: bool, exe: &Path) -> Result<(), String> {
     unsafe {
         let mut key: HKEY = std::ptr::null_mut();
         let sub = wide(RUN_KEY);
-        let rc = RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_SET_VALUE, &mut key);
+        let rc = if enabled {
+            // Schluessel bei Bedarf anlegen.
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                sub.as_ptr(),
+                0,
+                std::ptr::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                std::ptr::null(),
+                &mut key,
+                std::ptr::null_mut(),
+            )
+        } else {
+            RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_SET_VALUE, &mut key)
+        };
+        if !enabled && rc == ERROR_FILE_NOT_FOUND {
+            return Ok(()); // nichts zu entfernen
+        }
         if rc != ERROR_SUCCESS {
             return Err(format!("Registry-Schluessel nicht oeffenbar (Fehler {rc})"));
         }
