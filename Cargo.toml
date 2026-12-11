@@ -1,0 +1,39 @@
+[package]
+name = "bettersoundboard"
+version = "0.1.0"
+edition = "2021"
+description = "Ressourcenschonendes Soundboard fuer Windows mit Numpad-Hotkeys und Config-Datei"
+license = "MIT"
+
+[dependencies]
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "wav", "ogg", "vorbis", "pcm", "adpcm"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+toml_edit = "0.25"
+ringbuf = "0.4"
+
+# Nur fuer Windows: Audio (WASAPI) und Win32-API
+
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18"
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_System_Registry",
+  "Win32_Graphics_Gdi",
+  "Win32_System_SystemInformation",
+  "Win32_Security",
+] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

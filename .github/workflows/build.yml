@@ -1,0 +1,59 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Starttest (Programm startet und laeuft 10 s ohne Absturz)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $PWD "smoke"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item target/release/bettersoundboard.exe $dir/
+          $p = Start-Process (Join-Path $dir "bettersoundboard.exe") -WorkingDirectory $dir -PassThru
+          Start-Sleep -Seconds 10
+          Get-Content (Join-Path $dir "bettersoundboard.log") -ErrorAction SilentlyContinue
+          if ($p.HasExited) { throw "Programm hat sich vorzeitig beendet (Exit-Code $($p.ExitCode))" }
+          Stop-Process -Id $p.Id -Force
+          if (-not (Test-Path (Join-Path $dir "config.toml"))) { throw "config.toml wurde nicht angelegt" }
+
+      - name: Paket erstellen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist/BetterSoundboard/sounds -Force | Out-Null
+          Copy-Item target/release/bettersoundboard.exe dist/BetterSoundboard/
+          Copy-Item README.md dist/BetterSoundboard/
+          Compress-Archive -Path dist/BetterSoundboard -DestinationPath dist/BetterSoundboard.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterSoundboard
+          path: dist/BetterSoundboard/
+
+      - name: Release veroeffentlichen (nur bei Tags wie v0.1.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BetterSoundboard.zip
